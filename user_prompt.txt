@@ -1,0 +1,3 @@
+Task: “Scaffold FastAPI backend skeleton + data models v0.1”
+
+Confirm functionality and tests meet the system intructions. Begin now.
