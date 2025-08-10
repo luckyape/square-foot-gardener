@@ -1,0 +1,26 @@
+node_modules/
+dist/
+.turbo/
+.pnpm-store/
+pnpm-lock.yaml
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor
+.idea/
+.vscode/
+
+# Vite/coverage
+coverage/
+.vite/
+
+# Mac
+.DS_Store
+
+# Docker
+.docker-cache/
+
