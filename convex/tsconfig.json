@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@sfg/shared": ["../packages/shared/src/types"],
+      "@sfg/shared/*": ["../packages/shared/src/*"]
+    }
+  },
+  "include": ["./**/*.ts"]
+}

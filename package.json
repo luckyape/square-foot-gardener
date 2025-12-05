@@ -1,0 +1,13 @@
+{
+  "name": "sfg",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "pnpm@8.15.4",
+  "workspaces": ["frontend", "convex", "packages/*"],
+  "scripts": {
+    "dev:frontend": "pnpm --filter frontend dev",
+    "build:frontend": "pnpm --filter frontend build",
+    "dev:convex": "pnpm --filter @sfg/convex dev",
+    "lint": "pnpm --filter frontend lint"
+  }
+}

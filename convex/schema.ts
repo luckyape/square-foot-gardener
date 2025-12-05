@@ -1,0 +1,83 @@
+import { defineSchema, defineTable } from 'convex/server';
+import { v } from 'convex/values';
+
+const locationShape = v.object({
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
+  timezone: v.optional(v.string()),
+  usdaZone: v.optional(v.string()),
+  frostProfileId: v.optional(v.string()),
+});
+
+const environmentShape = v.object({
+  sun: v.union(v.literal('full'), v.literal('part'), v.literal('shade')),
+  wind: v.union(v.literal('sheltered'), v.literal('exposed')),
+  isFrostPocket: v.optional(v.boolean()),
+});
+
+export default defineSchema({
+  gardens: defineTable({
+    name: v.string(),
+    ownerId: v.string(),
+    location: v.optional(locationShape),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }),
+  areas: defineTable({
+    gardenId: v.string(),
+    name: v.string(),
+    kind: v.union(
+      v.literal('field'),
+      v.literal('greenhouse'),
+      v.literal('raisedBeds'),
+      v.literal('orchardEdge'),
+      v.literal('containers'),
+      v.literal('other')
+    ),
+    notes: v.optional(v.string()),
+    environment: v.optional(environmentShape),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }),
+  beds: defineTable({
+    gardenId: v.string(),
+    areaId: v.optional(v.string()),
+    name: v.string(),
+    widthFt: v.number(),
+    lengthFt: v.number(),
+    origin: v.optional(v.object({ x: v.number(), y: v.number() })),
+    orientationDeg: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_garden', ['gardenId']),
+  crops: defineTable({
+    slug: v.string(),
+    commonName: v.string(),
+    varietyName: v.optional(v.string()),
+    lifecycle: v.union(v.literal('annual'), v.literal('biennial'), v.literal('perennial')),
+    spacing: v.object({ perSquare: v.number() }),
+    daysToMaturity: v.optional(
+      v.object({
+        fromSeed: v.optional(v.number()),
+        fromTransplant: v.optional(v.number()),
+      })
+    ),
+    frostClass: v.optional(v.union(v.literal('tender'), v.literal('half-hardy'), v.literal('hardy'))),
+    notes: v.optional(v.string()),
+  }),
+  placements: defineTable({
+    gardenId: v.string(),
+    areaId: v.optional(v.string()),
+    bedId: v.string(),
+    squareRow: v.number(),
+    squareCol: v.number(),
+    cropId: v.string(),
+    plannedSowDate: v.optional(v.string()),
+    actualSowDate: v.optional(v.string()),
+    actualHarvestDate: v.optional(v.string()),
+    plantsInSquare: v.optional(v.number()),
+    successionIndex: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_bed', ['bedId']),
+});
