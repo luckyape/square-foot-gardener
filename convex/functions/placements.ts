@@ -10,6 +10,15 @@ export const listPlacementsForBed = query({
       .collect(),
 });
 
+export const listPlacementsForGarden = query({
+  args: { gardenId: v.string() },
+  handler: async (ctx, args) =>
+    ctx.db
+      .query('placements')
+      .withIndex('by_garden', (q) => q.eq('gardenId', args.gardenId))
+      .collect(),
+});
+
 export const upsertPlacement = mutation({
   args: {
     gardenId: v.string(),
@@ -50,6 +59,83 @@ export const upsertPlacement = mutation({
 
     const id = await ctx.db.insert('placements', placement);
     return { _id: id, ...placement };
+  },
+});
+
+export const applyPlacements = mutation({
+  args: {
+    bedId: v.string(),
+    gardenId: v.string(),
+    areaId: v.optional(v.string()),
+    placements: v.array(
+      v.object({
+        squareRow: v.number(),
+        squareCol: v.number(),
+        cropId: v.string(),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const existingPlacements = await ctx.db
+      .query('placements')
+      .withIndex('by_bed', (q) => q.eq('bedId', args.bedId))
+      .collect();
+
+    type PlacementDoc = (typeof existingPlacements)[number];
+
+    const existingByCoord = new Map<string, PlacementDoc>(
+      existingPlacements.map((placement) => [
+        `${placement.squareRow}:${placement.squareCol}`,
+        placement,
+      ])
+    );
+
+    const now = Date.now();
+    const results: PlacementDoc[] = [];
+
+    for (const placement of args.placements) {
+      const key = `${placement.squareRow}:${placement.squareCol}`;
+      const current = existingByCoord.get(key);
+
+      if (current) {
+        const updated: PlacementDoc = {
+          ...current,
+          cropId: placement.cropId,
+          gardenId: args.gardenId,
+          areaId: args.areaId ?? current.areaId,
+          updatedAt: now,
+        } as const;
+
+        await ctx.db.patch(current._id, {
+          cropId: updated.cropId,
+          gardenId: updated.gardenId,
+          areaId: updated.areaId,
+          updatedAt: updated.updatedAt,
+        });
+
+        existingByCoord.set(key, updated);
+        results.push(updated);
+        continue;
+      }
+
+      const toInsert = {
+        gardenId: args.gardenId,
+        areaId: args.areaId ?? undefined,
+        bedId: args.bedId,
+        squareRow: placement.squareRow,
+        squareCol: placement.squareCol,
+        cropId: placement.cropId,
+        createdAt: now,
+        updatedAt: now,
+      } as const;
+
+      const _id = await ctx.db.insert('placements', toInsert);
+      const inserted: PlacementDoc = { _id, _creationTime: now, ...toInsert };
+      existingByCoord.set(key, inserted);
+      results.push(inserted);
+    }
+
+    return results;
   },
 });
 

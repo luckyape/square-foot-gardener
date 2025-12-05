@@ -79,5 +79,7 @@ export default defineSchema({
     successionIndex: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index('by_bed', ['bedId']),
+  })
+    .index('by_bed', ['bedId'])
+    .index('by_garden', ['gardenId']),
 });

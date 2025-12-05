@@ -1,63 +1,117 @@
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../../../convex/functions/_generated/api';
+import { CropPicker } from '../crops/CropPicker';
 
 interface BedGridProps {
   bedId: string;
-  defaultCropId: string;
 }
 
-export function BedGrid({ bedId, defaultCropId }: BedGridProps) {
+export function BedGrid({ bedId }: BedGridProps) {
   const bed = useQuery(api.beds.getBed, { bedId });
   const placements = useQuery(api.placements.listPlacementsForBed, { bedId });
+  const crops = useQuery(api.crops.listCrops, {});
 
-  const upsertPlacement = useMutation(api.placements.upsertPlacement);
   const removePlacement = useMutation(api.placements.removePlacement);
+  const upsertPlacement = useMutation(api.placements.upsertPlacement);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedSquare, setSelectedSquare] = useState<{ row: number; col: number } | null>(
+    null
+  );
+
+  const cropNameById = useMemo(() => {
+    return new Map<string, string>((crops ?? []).map((crop) => [crop._id, crop.commonName]));
+  }, [crops]);
 
   const handleSquareClick = async (row: number, col: number, hasPlacement: boolean) => {
     if (!bed) return;
 
     if (!hasPlacement) {
-      await upsertPlacement({
-        gardenId: bed.gardenId,
-        areaId: bed.areaId ?? undefined,
-        bedId,
-        squareRow: row,
-        squareCol: col,
-        cropId: defaultCropId,
-      });
+      setSelectedSquare({ row, col });
+      setPickerOpen(true);
       return;
     }
 
     await removePlacement({ bedId, squareRow: row, squareCol: col });
   };
 
-  if (bed === undefined) return <div>Loading...</div>;
+  if (bed === undefined || crops === undefined) return <div>Loading...</div>;
   if (bed === null) return <div>Bed not found.</div>;
+  if (!crops || crops.length === 0) return <div>No crops available.</div>;
 
   const rows = bed.lengthFt;
   const cols = bed.widthFt;
+  const bedWidthPx = 320;
+  const bedHeightPx = bed.widthFt > 0 ? (bed.lengthFt / bed.widthFt) * bedWidthPx : bedWidthPx;
+
+  const sizeLabel = `${rows} x ${cols} squares`;
 
   return (
-    <div
-      className="grid gap-1"
-      style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-    >
-      {Array.from({ length: rows }).map((_, row) =>
-        Array.from({ length: cols }).map((_, col) => {
-          const placement = placements?.find(
-            (p) => p.squareRow === row && p.squareCol === col
-          );
-          const label = placement ? 'X' : '';
-          return (
-            <button
-              key={`${row}-${col}`}
-              className="border border-gray-300 aspect-square flex items-center justify-center text-xs"
-              onClick={() => handleSquareClick(row, col, !!placement)}
-            >
-              {label}
-            </button>
-          );
-        })
+    <div className="flex flex-col gap-4">
+      <div className="flex items-baseline justify-between">
+        <div>
+          <p className="text-xl font-semibold text-slate-900">{bed.name}</p>
+          <p className="text-xs text-slate-600">{sizeLabel}</p>
+        </div>
+      </div>
+
+      <div
+        className="relative overflow-hidden rounded-md border-4 border-green-700 bg-green-200 shadow-sm"
+        style={{ width: `${bedWidthPx}px`, height: `${bedHeightPx}px` }}
+      >
+        <div
+          className="absolute inset-2 grid"
+          style={{
+            gridTemplateColumns: `repeat(${cols}, 1fr)`,
+            gridTemplateRows: `repeat(${rows}, 1fr)`,
+            gap: '6px',
+          }}
+        >
+          {Array.from({ length: rows }).map((_, row) =>
+            Array.from({ length: cols }).map((_, col) => {
+              const placement = placements?.find(
+                (p) => p.squareRow === row && p.squareCol === col
+              );
+              const cropName = placement
+                ? cropNameById.get(placement.cropId) ?? 'Planted'
+                : '';
+              const label = placement ? cropName.slice(0, 3).toUpperCase() : '';
+
+              return (
+                <button
+                  key={`${row}-${col}`}
+                  className="flex h-full w-full items-center justify-center rounded-sm border border-green-800/70 bg-white/80 text-[11px] font-semibold text-green-900 transition hover:bg-white"
+                  onClick={() => handleSquareClick(row, col, !!placement)}
+                  title={placement ? cropName : 'Click to plant selected crop'}
+                >
+                  {placement && crops === undefined ? '…' : label}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {pickerOpen && selectedSquare && bed && (
+        <CropPicker
+          onSelect={async (cropId) => {
+            await upsertPlacement({
+              gardenId: bed.gardenId,
+              areaId: bed.areaId ?? undefined,
+              bedId: bed._id,
+              squareRow: selectedSquare.row,
+              squareCol: selectedSquare.col,
+              cropId,
+            });
+            setPickerOpen(false);
+            setSelectedSquare(null);
+          }}
+          onClose={() => {
+            setPickerOpen(false);
+            setSelectedSquare(null);
+          }}
+        />
       )}
     </div>
   );

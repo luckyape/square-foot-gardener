@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from 'convex/react';
 import { api } from '../../convex/functions/_generated/api';
-import { BedGrid } from './features/beds/BedGrid';
+import { GardenCanvas } from './features/garden/GardenCanvas';
 
-type SeedResult = {
-  bedId: string;
-  cropIds: { carrot: string; bushBean: string };
+type DemoInfo = {
+  gardenId: string;
+  areaId: string;
+  bedIds: string[];
+  cropIds: {
+    carrot: string;
+    lettuce: string;
+    tomato: string;
+    bean: string;
+    kale: string;
+    bushBean?: string;
+  };
 };
 
 export const App = () => {
   const seedDemoData = useMutation(api.demo.seedDemoData);
 
-  const [seedResult, setSeedResult] = useState<SeedResult | null>(null);
+  const [demoGardenId, setDemoGardenId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +32,8 @@ export const App = () => {
         setError(null);
         const result = await seedDemoData({});
         if (!cancelled) {
-          setSeedResult(result as SeedResult);
+          const info = result as DemoInfo;
+          setDemoGardenId(info.gardenId);
           setStatus('ready');
         }
       } catch (err) {
@@ -54,31 +64,33 @@ export const App = () => {
       <main className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900">
         <div className="text-center">
           <p className="text-sm text-red-600">{error ?? 'Something went wrong.'}</p>
-          <p className="text-xs text-slate-600 mt-2">Check Convex dev server and reload.</p>
+          <p className="mt-2 text-xs text-slate-600">Check Convex dev server and reload.</p>
         </div>
       </main>
     );
   }
 
-  if (!seedResult) {
+  if (!demoGardenId) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900">
-        <p className="text-sm text-slate-700">No demo data available.</p>
+        <p className="text-sm text-slate-700">Loading demo garden...</p>
       </main>
     );
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center bg-slate-50 p-6 text-slate-900">
-      <header className="mb-6 text-center">
-        <h1 className="text-2xl font-semibold">Square Foot Gardener</h1>
-        <p className="text-sm text-slate-600">Click squares to add or remove a placement.</p>
-      </header>
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="mx-auto flex h-screen max-w-6xl flex-col px-4 pb-4 pt-6">
+        <header className="space-y-1 text-center">
+          <h1 className="text-3xl font-semibold">Square Foot Gardener</h1>
+          <p className="text-sm text-slate-600">Scroll and zoom the garden, then click squares to plant.</p>
+        </header>
 
-      <section className="w-full max-w-2xl">
-        <BedGrid bedId={seedResult.bedId} defaultCropId={seedResult.cropIds.carrot} />
-      </section>
-    </main>
+        <main className="mt-6 flex-1">
+          <GardenCanvas gardenId={demoGardenId} />
+        </main>
+      </div>
+    </div>
   );
 };
 

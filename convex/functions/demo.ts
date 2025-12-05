@@ -2,7 +2,11 @@ import { mutation } from './_generated/server';
 
 const DEMO_GARDEN_NAME = 'Demo Garden';
 const DEMO_AREA_NAME = 'Field 1';
-const DEMO_BED_NAME = 'Bed A';
+const DEMO_BEDS = [
+  { name: 'Bed A', widthFt: 4, lengthFt: 8, origin: { x: 0, y: 0 }, orientationDeg: 0 },
+  { name: 'Bed B', widthFt: 4, lengthFt: 4, origin: { x: 6, y: 0 }, orientationDeg: 0 },
+  { name: 'Bed C', widthFt: 3, lengthFt: 6, origin: { x: 0, y: 10 }, orientationDeg: 0 },
+];
 
 export const seedDemoData = mutation({
   args: {},
@@ -48,34 +52,40 @@ export const seedDemoData = mutation({
         updatedAt: now,
       }));
 
-    // Ensure bed.
-    const existingBed = (
-      await ctx.db
-        .query('beds')
-        .withIndex('by_garden', (q) => q.eq('gardenId', gardenId))
-        .collect()
-    )[0];
+    // Ensure multiple demo beds in the same garden/area.
+    const existingBeds = await ctx.db
+      .query('beds')
+      .withIndex('by_garden', (q) => q.eq('gardenId', gardenId))
+      .collect();
 
-    const bedId =
-      existingBed?._id ??
-      (await ctx.db.insert('beds', {
-        gardenId,
-        areaId,
-        name: DEMO_BED_NAME,
-        widthFt: 4,
-        lengthFt: 8,
-        origin: undefined,
-        orientationDeg: undefined,
-        createdAt: now,
-        updatedAt: now,
-      }));
+    const bedIds = await Promise.all(
+      DEMO_BEDS.map(async (bedSpec) => {
+        const found = existingBeds.find(
+          (b) => b.name === bedSpec.name && b.areaId === areaId
+        );
+
+        if (found) return found._id;
+
+        return ctx.db.insert('beds', {
+          gardenId,
+          areaId,
+          name: bedSpec.name,
+          widthFt: bedSpec.widthFt,
+          lengthFt: bedSpec.lengthFt,
+          origin: bedSpec.origin,
+          orientationDeg: bedSpec.orientationDeg,
+          createdAt: now,
+          updatedAt: now,
+        });
+      })
+    );
 
     // Ensure crops.
-    const ensureCrop = async (commonName: string, slug: string) => {
+    const ensureCrop = async (commonName: string, slug: string, perSquare: number, daysToMaturity?: number) => {
       const found = (
         await ctx.db
           .query('crops')
-          .filter((q) => q.eq(q.field('commonName'), commonName))
+          .filter((q) => q.eq(q.field('slug'), slug))
           .collect()
       )[0];
 
@@ -85,22 +95,32 @@ export const seedDemoData = mutation({
         slug,
         commonName,
         lifecycle: 'annual',
-        spacing: { perSquare: 1 },
+        spacing: { perSquare },
         varietyName: undefined,
-        daysToMaturity: undefined,
+        daysToMaturity: daysToMaturity ? { fromSeed: daysToMaturity } : undefined,
         frostClass: undefined,
         notes: undefined,
       });
     };
 
-    const carrotId = await ensureCrop('Carrot', 'carrot-demo');
-    const bushBeanId = await ensureCrop('Bush Bean', 'bush-bean-demo');
+    const carrotId = await ensureCrop('Carrot', 'carrot', 16, 65);
+    const lettuceId = await ensureCrop('Lettuce', 'lettuce', 4, 55);
+    const tomatoId = await ensureCrop('Tomato', 'tomato', 1, 80);
+    const bushBeanId = await ensureCrop('Bush Bean', 'bush-bean', 4, 60);
+    const kaleId = await ensureCrop('Kale', 'kale', 1, 70);
 
     return {
       gardenId,
       areaId,
-      bedId,
-      cropIds: { carrot: carrotId, bushBean: bushBeanId },
+      bedIds,
+      cropIds: {
+        carrot: carrotId,
+        lettuce: lettuceId,
+        tomato: tomatoId,
+        bean: bushBeanId,
+        kale: kaleId,
+        bushBean: bushBeanId,
+      },
     };
   },
 });
