@@ -30,9 +30,16 @@ export function TargetsPanel({ gardenId }: TargetsPanelProps) {
       let harvestedPlants = 0;
       relevantPlacements.forEach((placement) => {
         const perSquare = placement.plantsInSquare ?? cropsById.get(placement.cropId)?.spacingPerSquare ?? 1;
+        const status =
+          placement.status ??
+          (placement.actualHarvestDate
+            ? 'harvested'
+            : placement.actualSowDate
+              ? 'planted'
+              : 'planned');
         assignedPlants += perSquare;
-        if (placement.actualSowDate) plantedPlants += perSquare;
-        if (placement.actualHarvestDate) harvestedPlants += perSquare;
+        if (status !== 'planned') plantedPlants += perSquare;
+        if (status === 'harvested') harvestedPlants += perSquare;
       });
 
       const cropInfo = cropsById.get(target.cropId);

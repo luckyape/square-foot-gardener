@@ -130,9 +130,13 @@ export const getGardenTargetProgress = query({
         const plantsPerSquare =
           placement.plantsInSquare ?? cropsById.get(placement.cropId)?.spacing?.perSquare ?? 1;
 
+        const status =
+          (placement as any).status ??
+          (placement.actualHarvestDate ? 'harvested' : placement.actualSowDate ? 'planted' : 'planned');
+
         assignedPlants += plantsPerSquare;
-        if (placement.actualSowDate) plantedPlants += plantsPerSquare;
-        if (placement.actualHarvestDate) harvestedPlants += plantsPerSquare;
+        if (status !== 'planned') plantedPlants += plantsPerSquare;
+        if (status === 'harvested') harvestedPlants += plantsPerSquare;
       });
 
       const cropInfo = cropsById.get(target.cropId);
