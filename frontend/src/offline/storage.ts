@@ -1,4 +1,4 @@
-import Dexie, { liveQuery, type Table } from 'dexie';
+import Dexie, { liveQuery, type Table, type TransactionMode } from 'dexie';
 import type { AreaRecord, BedRecord, CropRecord, CropTargetRecord, GardenRecord, OutboxItem, PlacementRecord, TableName, TableRecord } from './schema';
 
 class OfflineDb extends Dexie {
@@ -58,7 +58,7 @@ export const storage = {
   },
 };
 
-const thisTx = async <T>(mode: Dexie.TransactionMode, tables: Table<any, any>[], fn: () => Promise<T>) =>
+const thisTx = async <T>(mode: TransactionMode, tables: Table<any, any>[], fn: () => Promise<T>) =>
   db.transaction(mode, tables, fn);
 
 export { liveQuery };

@@ -62,6 +62,14 @@ export const App = () => {
     return syncState.pending > 0 ? 'Pending changes' : 'Up to date';
   }, [syncState]);
 
+  const syncBadgeClass = useMemo(() => {
+    if (syncState.status === 'offline') return 'bg-slate-200 text-slate-500';
+    if (syncState.status === 'syncing') return 'bg-amber-100 text-amber-700';
+    if (syncState.status === 'error') return 'bg-red-100 text-red-700';
+    if (syncState.pending > 0) return 'bg-amber-100 text-amber-700';
+    return 'bg-green-100 text-green-700';
+  }, [syncState.status, syncState.pending]);
+
   if (status === 'loading') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900">
@@ -118,7 +126,7 @@ export const App = () => {
           >
             ☀️
           </button>
-          <div className={`rounded-full px-2 py-1 text-[10px] font-bold ${syncState.status === 'synced' ? 'bg-green-100 text-green-700' : syncState.status === 'offline' ? 'bg-slate-200 text-slate-500' : 'bg-amber-100 text-amber-700'}`}>
+          <div className={`rounded-full px-2 py-1 text-[10px] font-bold ${syncBadgeClass}`}>
             {syncLabel}
           </div>
           <button

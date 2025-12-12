@@ -4,8 +4,12 @@ import type { OutboxItem } from './schema';
 
 export const convexAdapter = {
   async pullAll(gardenId: string) {
+    if (gardenId.startsWith('local-')) {
+      return { garden: null, areas: [], beds: [], placements: [], cropTargets: [], crops: [] } as const;
+    }
+
     const [garden, areas, beds, placements, cropTargets, crops] = await Promise.all([
-      convex.query(api.gardens.get, { id: gardenId }).catch(() => null),
+      convex.query(api.gardens.get, { id: gardenId as any }).catch(() => null),
       convex.query(api.areas.listAreasForGarden, { gardenId }).catch(() => []),
       convex.query(api.beds.listBedsForGarden, { gardenId }).catch(() => []),
       convex.query(api.placements.listPlacementsForGarden, { gardenId }).catch(() => []),
@@ -44,15 +48,15 @@ export const convexAdapter = {
           }
 
           await convex.mutation(api.areas.updateArea, {
-            areaId: area.id,
+            areaId: area.id as any,
             name: area.name,
-            kind: area.kind,
+            kind: area.kind as any,
             layout: area.layout,
           });
           return { ok: true, remoteId: area.id } as const;
         }
         if (item.opType === 'delete') {
-          await convex.mutation(api.areas.deleteArea, { areaId: payload.areaId });
+          await convex.mutation(api.areas.deleteArea, { areaId: payload.areaId as any });
           return { ok: true, remoteId: payload.areaId } as const;
         }
         break;
@@ -76,18 +80,18 @@ export const convexAdapter = {
       }
       case 'placements': {
         if (item.opType === 'applyPlacement') {
-          await convex.mutation(api.placements.upsertPlacement, payload);
+          await convex.mutation(api.placements.upsertPlacement, payload as any);
           return { ok: true } as const;
         }
         if (item.opType === 'removePlacement') {
-          await convex.mutation(api.placements.removePlacement, payload);
+          await convex.mutation(api.placements.removePlacement, payload as any);
           return { ok: true } as const;
         }
         break;
       }
       case 'cropTargets': {
         if (item.opType === 'upsertTarget') {
-          await convex.mutation(api.cropTargets.upsertTarget, payload);
+          await convex.mutation(api.cropTargets.upsertTarget, payload as any);
           return { ok: true } as const;
         }
         break;

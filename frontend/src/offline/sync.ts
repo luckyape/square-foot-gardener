@@ -140,7 +140,9 @@ export function startSync(gardenId: string) {
 export function onSyncStateChange(cb: (state: SyncState) => void) {
   listeners.add(cb);
   cb(currentState);
-  return () => listeners.delete(cb);
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
 export function useSyncStatus() {
