@@ -58,6 +58,7 @@ const normalizePlacement = (placement: any): PlacementRecord => ({
   squareRow: placement?.squareRow ?? 0,
   squareCol: placement?.squareCol ?? 0,
   cropId: placement?.cropId ?? '',
+  status: placement?.status ?? 'planned',
   plannedSowDate: placement?.plannedSowDate,
   actualSowDate: placement?.actualSowDate,
   actualHarvestDate: placement?.actualHarvestDate,
@@ -268,7 +269,23 @@ export const repo = {
     return next;
   },
 
-  async togglePlacement({ bedId, row, col, cropId, gardenId, areaId }: { bedId: string; row: number; col: number; cropId: string; gardenId: string; areaId?: string }) {
+  async togglePlacement({
+    bedId,
+    row,
+    col,
+    cropId,
+    gardenId,
+    areaId,
+    status,
+  }: {
+    bedId: string;
+    row: number;
+    col: number;
+    cropId: string;
+    gardenId: string;
+    areaId?: string;
+    status?: PlacementRecord['status'];
+  }) {
     const existing = (await storage.query('placements', (p) => p.bedId === bedId && p.squareRow === row && p.squareCol === col))[0];
     if (existing) {
       await storage.remove('placements', existing.id);
@@ -288,6 +305,7 @@ export const repo = {
       squareRow: row,
       squareCol: col,
       cropId,
+      status: status ?? 'planned',
       createdAt: now(),
       updatedAt: now(),
     };
@@ -299,6 +317,7 @@ export const repo = {
       squareRow: row,
       squareCol: col,
       cropId,
+      status: placement.status ?? 'planned',
     });
     return placement;
   },
@@ -330,12 +349,45 @@ export const repo = {
     });
   },
 
+  async updatePlacementsStatus(
+    cells: Array<{ bedId: string; row: number; col: number }>,
+    status: NonNullable<PlacementRecord['status']>
+  ) {
+    if (cells.length === 0) return;
+
+    const unique = new Map<string, { bedId: string; row: number; col: number }>();
+    cells.forEach((c) => unique.set(`${c.bedId}:${c.row}:${c.col}`, c));
+
+    await storage.transaction(async () => {
+      for (const cell of unique.values()) {
+        const existing = (
+          await storage.query(
+            'placements',
+            (p) => p.bedId === cell.bedId && p.squareRow === cell.row && p.squareCol === cell.col
+          )
+        )[0];
+        if (!existing) continue;
+        const updated: PlacementRecord = { ...existing, status, updatedAt: now() };
+        await storage.upsert('placements', updated);
+        await enqueueOutbox('placements', 'applyPlacement', {
+          gardenId: updated.gardenId,
+          areaId: updated.areaId,
+          bedId: updated.bedId,
+          squareRow: updated.squareRow,
+          squareCol: updated.squareCol,
+          cropId: updated.cropId,
+          status: updated.status ?? 'planned',
+        });
+      }
+    });
+  },
+
   async applyPlacements(
-    cells: Array<{ bedId: string; row: number; col: number; cropId: string; gardenId: string; areaId?: string }>
+    cells: Array<{ bedId: string; row: number; col: number; cropId: string; gardenId: string; areaId?: string; status?: PlacementRecord['status'] }>
   ) {
     if (cells.length === 0) return [] as PlacementRecord[];
 
-    const uniqueByKey = new Map<string, { bedId: string; row: number; col: number; cropId: string; gardenId: string; areaId?: string }>();
+    const uniqueByKey = new Map<string, { bedId: string; row: number; col: number; cropId: string; gardenId: string; areaId?: string; status?: PlacementRecord['status'] }>();
     cells.forEach((cell) => {
       uniqueByKey.set(`${cell.bedId}:${cell.row}:${cell.col}`, cell);
     });
@@ -352,7 +404,7 @@ export const repo = {
         )[0];
 
         const placement: PlacementRecord = existing
-          ? { ...existing, cropId: cell.cropId, updatedAt: now() }
+          ? { ...existing, cropId: cell.cropId, status: cell.status ?? existing.status ?? 'planned', updatedAt: now() }
           : {
               id: makeLocalId('placement'),
               gardenId: cell.gardenId,
@@ -361,6 +413,7 @@ export const repo = {
               squareRow: cell.row,
               squareCol: cell.col,
               cropId: cell.cropId,
+              status: cell.status ?? 'planned',
               createdAt: now(),
               updatedAt: now(),
             };
@@ -373,6 +426,7 @@ export const repo = {
           squareRow: placement.squareRow,
           squareCol: placement.squareCol,
           cropId: placement.cropId,
+          status: placement.status ?? 'planned',
         });
 
         updated.push(placement);

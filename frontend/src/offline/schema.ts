@@ -50,6 +50,7 @@ export type PlacementRecord = {
   squareRow: number;
   squareCol: number;
   cropId: string;
+  status?: 'planned' | 'planted' | 'ready' | 'harvested';
   plannedSowDate?: string;
   actualSowDate?: string;
   actualHarvestDate?: string;

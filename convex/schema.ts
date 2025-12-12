@@ -80,6 +80,14 @@ const schema = defineSchema({
     squareRow: v.number(),
     squareCol: v.number(),
     cropId: v.string(),
+    status: v.optional(
+      v.union(
+        v.literal('planned'),
+        v.literal('planted'),
+        v.literal('ready'),
+        v.literal('harvested')
+      )
+    ),
     plannedSowDate: v.optional(v.string()),
     actualSowDate: v.optional(v.string()),
     actualHarvestDate: v.optional(v.string()),

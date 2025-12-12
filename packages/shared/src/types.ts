@@ -80,6 +80,8 @@ export interface Crop {
   notes?: string;
 }
 
+export type PlacementStatus = 'planned' | 'planted' | 'ready' | 'harvested';
+
 export interface Placement {
   id: ID;
   gardenId: ID;
@@ -88,6 +90,7 @@ export interface Placement {
   squareRow: number;
   squareCol: number;
   cropId: ID;
+  status?: PlacementStatus;
   plannedSowDate?: string;
   actualSowDate?: string;
   actualHarvestDate?: string;

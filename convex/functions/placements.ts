@@ -19,6 +19,15 @@ export const listPlacementsForGarden = query({
       .collect(),
 });
 
+const statusValidator = v.optional(
+  v.union(
+    v.literal('planned'),
+    v.literal('planted'),
+    v.literal('ready'),
+    v.literal('harvested')
+  )
+);
+
 export const upsertPlacement = mutation({
   args: {
     gardenId: v.string(),
@@ -27,6 +36,7 @@ export const upsertPlacement = mutation({
     squareRow: v.number(),
     squareCol: v.number(),
     cropId: v.string(),
+    status: statusValidator,
   },
   handler: async (ctx, args) => {
     const existingPlacements = await ctx.db
@@ -42,8 +52,8 @@ export const upsertPlacement = mutation({
     const now = Date.now();
 
     if (existing) {
-      await ctx.db.patch(existing._id, { cropId: args.cropId, updatedAt: now });
-      return { ...existing, cropId: args.cropId, updatedAt: now };
+      await ctx.db.patch(existing._id, { cropId: args.cropId, status: args.status ?? 'planned', updatedAt: now });
+      return { ...existing, cropId: args.cropId, status: args.status ?? 'planned', updatedAt: now };
     }
 
     const placement = {
@@ -53,6 +63,7 @@ export const upsertPlacement = mutation({
       squareRow: args.squareRow,
       squareCol: args.squareCol,
       cropId: args.cropId,
+      status: args.status ?? 'planned',
       createdAt: now,
       updatedAt: now,
     };
@@ -72,6 +83,7 @@ export const applyPlacements = mutation({
         squareRow: v.number(),
         squareCol: v.number(),
         cropId: v.string(),
+        status: statusValidator,
       })
     ),
   },
@@ -103,6 +115,7 @@ export const applyPlacements = mutation({
           cropId: placement.cropId,
           gardenId: args.gardenId,
           areaId: args.areaId ?? current.areaId,
+          status: placement.status ?? current.status ?? 'planned',
           updatedAt: now,
         } as const;
 
@@ -110,6 +123,7 @@ export const applyPlacements = mutation({
           cropId: updated.cropId,
           gardenId: updated.gardenId,
           areaId: updated.areaId,
+          status: updated.status,
           updatedAt: updated.updatedAt,
         });
 
@@ -125,6 +139,7 @@ export const applyPlacements = mutation({
         squareRow: placement.squareRow,
         squareCol: placement.squareCol,
         cropId: placement.cropId,
+        status: placement.status ?? 'planned',
         createdAt: now,
         updatedAt: now,
       } as const;
@@ -178,6 +193,7 @@ export const write = mutation({
     squareRow: v.number(),
     squareCol: v.number(),
     cropId: v.string(),
+    status: statusValidator,
     plannedSowDate: v.optional(v.string()),
     actualSowDate: v.optional(v.string()),
     actualHarvestDate: v.optional(v.string()),
@@ -186,7 +202,7 @@ export const write = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const placement = { ...args, createdAt: now, updatedAt: now };
+    const placement = { ...args, status: args.status ?? 'planned', createdAt: now, updatedAt: now };
     const id = await ctx.db.insert('placements', placement);
     return { id, ...placement };
   },
