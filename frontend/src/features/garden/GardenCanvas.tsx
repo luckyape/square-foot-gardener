@@ -7,6 +7,7 @@ import {
 } from 'react-zoom-pan-pinch';
 import { CropPicker } from '../crops/CropPicker';
 import { getAreaStyle } from './areaStyles';
+import { getStatusStyle, getEdgeBorders, getGroupedBorderStyle, getInsideElbows, type PlacementStatus } from './statusStyles';
 import { repo } from '../../offline/repo';
 import { useRepoQuery } from '../../offline/useRepoQuery';
 
@@ -509,7 +510,9 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       const existing = placementMap?.get(`${row}:${col}`);
 
       if (existing) {
-        await repo.togglePlacement({ bedId, row, col, cropId: existing.cropId, gardenId, areaId: bed.areaId });
+        setPendingBulkSelection([{ bedId, row, col }]);
+        setSelectionMode('filled');
+        setActionsPanelOpen(true);
         return;
       }
 
@@ -555,11 +558,17 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       setDragBedId(bedId);
       setDragPath([{ bedId, row, col }]);
       setDragActive(true);
+
+      const placementMap = placementsByBed.get(bedId);
+      const existing = placementMap?.get(`${row}:${col}`);
+      setSelectionMode(existing ? 'filled' : 'empty');
+
       setPendingBulkSelection(null);
       setSelectedSquare(null);
       setPickerOpen(false);
+      setActionsPanelOpen(false);
     },
-    [editMode]
+    [editMode, placementsByBed]
   );
 
   const appendDragCell = useCallback(
@@ -583,15 +592,25 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
     setDragPath([]);
 
     if (cells.length === 0) return;
-    if (cells.length === 1) {
-      const [cell] = cells;
-      applySingleSquare(cell.bedId, cell.row, cell.col);
+    const firstCell = cells[0];
+    const placementMap = placementsByBed.get(firstCell.bedId);
+    const hasPlacement = placementMap?.has(`${firstCell.row}:${firstCell.col}`);
+    const mode = selectionMode ?? (hasPlacement ? 'filled' : 'empty');
+
+    if (mode === 'empty') {
+      if (cells.length === 1) {
+        applySingleSquare(firstCell.bedId, firstCell.row, firstCell.col);
+        return;
+      }
+      setPendingBulkSelection(cells);
+      setPickerOpen(true);
       return;
     }
 
+    // Filled mode: open actions panel for the selected placements
     setPendingBulkSelection(cells);
-    setPickerOpen(true);
-  }, [applySingleSquare]);
+    setActionsPanelOpen(true);
+  }, [applySingleSquare, placementsByBed, selectionMode]);
 
   useEffect(() => {
     dragPathRef.current = dragPath;
@@ -613,6 +632,12 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       const colAttr = cellEl.getAttribute('data-col');
       if (!bedIdAttr || rowAttr === null || colAttr === null) return;
       if (dragBedId && bedIdAttr !== dragBedId) return;
+
+      // Enforce selection mode: only accept cells matching initial state
+      const placementMap = placementsByBed.get(bedIdAttr);
+      const hasPlacement = placementMap?.has(`${rowAttr}:${colAttr}`);
+      if (selectionMode === 'empty' && hasPlacement) return;
+      if (selectionMode === 'filled' && !hasPlacement) return;
 
       const rowNum = Number(rowAttr);
       const colNum = Number(colAttr);
@@ -638,12 +663,50 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleCancel);
     };
-  }, [dragActive, dragBedId, appendDragCell, finalizeDragSelection]);
+  }, [dragActive, dragBedId, appendDragCell, finalizeDragSelection, placementsByBed, selectionMode]);
 
   const activeSelectionKeys = useMemo(() => {
     const cells = dragActive ? dragPath : pendingBulkSelection ?? [];
     return new Set(cells.map((cell) => `${cell.bedId}:${cell.row}:${cell.col}`));
   }, [dragActive, dragPath, pendingBulkSelection]);
+
+  const selectedPlacements = useMemo(() => {
+    if (!pendingBulkSelection) return [] as PlacementDoc[];
+    const list: PlacementDoc[] = [];
+    pendingBulkSelection.forEach((cell) => {
+      const placement = placementsByBed.get(cell.bedId)?.get(`${cell.row}:${cell.col}`);
+      if (placement) list.push(placement);
+    });
+    return list;
+  }, [pendingBulkSelection, placementsByBed]);
+
+  const selectedCropNames = useMemo(() => {
+    const names = new Set<string>();
+    selectedPlacements.forEach((p) => {
+      const crop = cropById.get(p.cropId);
+      if (crop?.commonName) names.add(crop.commonName);
+    });
+    return Array.from(names);
+  }, [selectedPlacements, cropById]);
+
+  const clearSelectedPlacements = useCallback(async () => {
+    if (!pendingBulkSelection || pendingBulkSelection.length === 0) return;
+    await repo.removePlacements(pendingBulkSelection);
+    setActionsPanelOpen(false);
+    setPendingBulkSelection(null);
+    setSelectionMode(null);
+  }, [pendingBulkSelection]);
+
+  const updateSelectedStatus = useCallback(
+    async (status: PlacementStatus) => {
+      if (!pendingBulkSelection || pendingBulkSelection.length === 0) return;
+      await repo.updatePlacementsStatus(pendingBulkSelection, status);
+      setActionsPanelOpen(false);
+      setPendingBulkSelection(null);
+      setSelectionMode(null);
+    },
+    [pendingBulkSelection]
+  );
 
   // Auto-fit on initial load - call fitToView after TransformWrapper is ready
   useEffect(() => {
@@ -703,6 +766,7 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
           row: item.row,
           col: item.col,
           cropId: item.cropId,
+          status: 'planned',
         }))
       );
       setPickerOpen(false);
@@ -712,6 +776,7 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       setDragActive(false);
       setDragBedId(null);
       dragPointerId.current = null;
+      setSelectionMode(null);
       return;
     }
 
@@ -726,9 +791,11 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
       row: selectedSquare.row,
       col: selectedSquare.col,
       cropId,
+      status: 'planned',
     });
     setPickerOpen(false);
     setSelectedSquare(null);
+    setSelectionMode(null);
   };
 
   const closePicker = () => {
@@ -740,6 +807,7 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
     setDragActive(false);
     setDragBedId(null);
     dragPointerId.current = null;
+    setSelectionMode(null);
   };
 
   return (
@@ -863,10 +931,11 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
 
                           {/* Grid of squares - tight spacing */}
                           <div
-                            className="absolute inset-0 grid gap-px p-px"
+                            className="absolute inset-0 grid p-px"
                             style={{
                               gridTemplateColumns: `repeat(${bed.widthFt}, 1fr)`,
                               gridTemplateRows: `repeat(${bed.lengthFt}, 1fr)`,
+                              gap: '1px',
                             }}
                           >
                             {Array.from({ length: bed.lengthFt }).map((_, row) =>
@@ -877,15 +946,31 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
                                 const cellKey = `${bed.id}:${row}:${col}`;
                                 const isCellSelected = activeSelectionKeys.has(cellKey);
 
+                                const statusStyle = placement ? getStatusStyle(placement.status) : null;
+                                
+                                // Get edge borders for grouped outline
+                                const getStatusAt = (r: number, c: number) => {
+                                  if (r < 0 || r >= bed.lengthFt || c < 0 || c >= bed.widthFt) return null;
+                                  const p = placementMap.get(`${r}:${c}`);
+                                  return p?.status ?? 'planned';
+                                };
+                                const cellStatus = placement ? (placement.status ?? 'planned') : null;
+                                const edges = placement ? getEdgeBorders(getStatusAt, row, col, cellStatus) : null;
+                                const elbows = placement ? getInsideElbows(getStatusAt, row, col, cellStatus) : null;
+                                const borderStyle = edges && statusStyle 
+                                  ? getGroupedBorderStyle(edges, statusStyle.borderColor, 3)
+                                  : {};
+                                const borderColor = statusStyle?.borderColor ?? '#94a3b8';
+
                                 return (
                                   <button
                                     key={`${bed.id}-${row}-${col}`}
                                     className={`
-                                      flex items-center justify-center rounded-sm
+                                      relative flex items-center justify-center
                                       text-xs font-bold transition-colors
                                       ${placement
                                         ? 'bg-green-500 text-white active:bg-green-600'
-                                        : 'bg-amber-50 text-slate-400 active:bg-green-100'
+                                        : 'bg-amber-50 text-slate-400 active:bg-green-100 border border-amber-200 rounded-sm'
                                       }
                                       ${isCellSelected
                                         ? 'ring-2 ring-green-600 ring-offset-1 ring-offset-white'
@@ -894,6 +979,7 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
                                           : ''
                                       }
                                     `}
+                                    style={placement ? borderStyle : undefined}
                                     data-cell-key={cellKey}
                                     data-bed-id={bed.id}
                                     data-row={row}
@@ -907,6 +993,19 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
                                     }
                                   >
                                     {placement ? label : ''}
+                                    {/* Inside elbow corner fills */}
+                                    {elbows?.topLeft && (
+                                      <span className="absolute -top-[3px] -left-[3px] w-[6px] h-[6px] rounded-br" style={{ backgroundColor: borderColor }} />
+                                    )}
+                                    {elbows?.topRight && (
+                                      <span className="absolute -top-[3px] -right-[3px] w-[6px] h-[6px] rounded-bl" style={{ backgroundColor: borderColor }} />
+                                    )}
+                                    {elbows?.bottomLeft && (
+                                      <span className="absolute -bottom-[3px] -left-[3px] w-[6px] h-[6px] rounded-tr" style={{ backgroundColor: borderColor }} />
+                                    )}
+                                    {elbows?.bottomRight && (
+                                      <span className="absolute -bottom-[3px] -right-[3px] w-[6px] h-[6px] rounded-tl" style={{ backgroundColor: borderColor }} />
+                                    )}
                                   </button>
                                 );
                               })
@@ -930,6 +1029,86 @@ export function GardenCanvas({ gardenId }: GardenCanvasProps) {
           }}
           onClose={closePicker}
         />
+      )}
+
+      {actionsPanelOpen && pendingBulkSelection && pendingBulkSelection.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20">
+          <div className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-lg">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-800">Selected planted cells</h2>
+              <button
+                type="button"
+                className="text-xs text-slate-500 hover:text-slate-700"
+                onClick={() => {
+                  setActionsPanelOpen(false);
+                  setPendingBulkSelection(null);
+                  setSelectionMode(null);
+                }}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mb-3 space-y-2 text-xs text-slate-700">
+              <div className="flex items-center justify-between">
+                <span>Cells selected</span>
+                <span className="font-semibold">{pendingBulkSelection.length}</span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {selectedCropNames.length === 0 ? (
+                  <span className="text-slate-500">Mixed crops</span>
+                ) : (
+                  selectedCropNames.map((name) => (
+                    <span key={name} className="rounded bg-green-50 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                      {name}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="mb-3 space-y-1 text-xs text-slate-700">
+              <span className="font-semibold text-slate-800">Update status</span>
+              <div className="grid grid-cols-2 gap-2">
+                {(['planned', 'planted', 'ready', 'harvested'] as PlacementStatus[]).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    className="w-full rounded border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    onClick={async () => {
+                      await updateSelectedStatus(status);
+                    }}
+                  >
+                    {status.charAt(0).toUpperCase() + status.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                className="w-full rounded bg-red-100 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-200"
+                onClick={async () => {
+                  await clearSelectedPlacements();
+                }}
+              >
+                Clear selected cells
+              </button>
+              <button
+                type="button"
+                className="w-full rounded border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                onClick={() => {
+                  setActionsPanelOpen(false);
+                  setPendingBulkSelection(null);
+                  setSelectionMode(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

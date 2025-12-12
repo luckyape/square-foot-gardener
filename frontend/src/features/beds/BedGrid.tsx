@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CropPicker } from '../crops/CropPicker';
+import { getStatusStyle, getEdgeBorders, getGroupedBorderStyle, getInsideElbows } from '../garden/statusStyles';
 import { repo } from '../../offline/repo';
 import { useRepoQuery } from '../../offline/useRepoQuery';
 
@@ -67,7 +68,7 @@ export function BedGrid({ bedId }: BedGridProps) {
           style={{
             gridTemplateColumns: `repeat(${cols}, 1fr)`,
             gridTemplateRows: `repeat(${rows}, 1fr)`,
-            gap: '6px',
+            gap: '1px',
           }}
         >
           {Array.from({ length: rows }).map((_, row) =>
@@ -77,15 +78,48 @@ export function BedGrid({ bedId }: BedGridProps) {
                 ? cropNameById.get(placement.cropId) ?? 'Planted'
                 : '';
               const label = placement ? cropName.slice(0, 3).toUpperCase() : '';
+              const statusStyle = placement ? getStatusStyle(placement.status) : null;
+
+              // Get edge borders for grouped outline
+              const getStatusAt = (r: number, c: number) => {
+                if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
+                const p = bedPlacements.find((p) => p.squareRow === r && p.squareCol === c);
+                return p?.status ?? 'planned';
+              };
+              const cellStatus = placement ? (placement.status ?? 'planned') : null;
+              const edges = placement ? getEdgeBorders(getStatusAt, row, col, cellStatus) : null;
+              const elbows = placement ? getInsideElbows(getStatusAt, row, col, cellStatus) : null;
+              const borderStyle = edges && statusStyle 
+                ? getGroupedBorderStyle(edges, statusStyle.borderColor, 3)
+                : {};
+              const borderColor = statusStyle?.borderColor ?? '#94a3b8';
 
               return (
                 <button
                   key={`${row}-${col}`}
-                  className="flex h-full w-full items-center justify-center rounded-sm border border-green-800/70 bg-white/80 text-[11px] font-semibold text-green-900 transition hover:bg-white"
+                  className={`relative flex h-full w-full items-center justify-center text-[11px] font-semibold transition hover:opacity-90 ${
+                    placement
+                      ? 'bg-green-500 text-white'
+                      : 'border border-green-800/70 bg-white/80 text-green-900 rounded-sm'
+                  }`}
+                  style={placement ? borderStyle : undefined}
                   onClick={() => handleSquareClick(row, col, !!placement)}
-                  title={placement ? cropName : 'Click to plant selected crop'}
+                  title={placement ? `${cropName} (${statusStyle?.label ?? 'Planned'})` : 'Click to plant selected crop'}
                 >
                   {placement && crops === undefined ? '…' : label}
+                  {/* Inside elbow corner fills */}
+                  {elbows?.topLeft && (
+                    <span className="absolute -top-[3px] -left-[3px] w-[6px] h-[6px] rounded-br" style={{ backgroundColor: borderColor }} />
+                  )}
+                  {elbows?.topRight && (
+                    <span className="absolute -top-[3px] -right-[3px] w-[6px] h-[6px] rounded-bl" style={{ backgroundColor: borderColor }} />
+                  )}
+                  {elbows?.bottomLeft && (
+                    <span className="absolute -bottom-[3px] -left-[3px] w-[6px] h-[6px] rounded-tr" style={{ backgroundColor: borderColor }} />
+                  )}
+                  {elbows?.bottomRight && (
+                    <span className="absolute -bottom-[3px] -right-[3px] w-[6px] h-[6px] rounded-tl" style={{ backgroundColor: borderColor }} />
+                  )}
                 </button>
               );
             })
