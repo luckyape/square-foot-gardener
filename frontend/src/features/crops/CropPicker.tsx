@@ -1,5 +1,5 @@
-import { useQuery } from 'convex/react';
-import { api } from '../../../../convex/functions/_generated/api';
+import { repo } from '../../offline/repo';
+import { useRepoQuery } from '../../offline/useRepoQuery';
 
 type CropPickerProps = {
   onSelect: (cropId: string) => void;
@@ -7,7 +7,7 @@ type CropPickerProps = {
 };
 
 export function CropPicker({ onSelect, onClose }: CropPickerProps) {
-  const crops = useQuery(api.crops.listCrops, {});
+  const { data: crops, status } = useRepoQuery(() => repo.listCrops(), []);
 
   const handleSelect = (cropId: string) => {
     onSelect(cropId);
@@ -28,9 +28,7 @@ export function CropPicker({ onSelect, onClose }: CropPickerProps) {
           </button>
         </div>
 
-        {crops === undefined && (
-          <p className="text-xs text-slate-600">Loading crops...</p>
-        )}
+        {status === 'loading' && <p className="text-xs text-slate-600">Loading crops...</p>}
 
         {crops?.length === 0 && (
           <p className="text-xs text-slate-600">No crops available.</p>
@@ -40,10 +38,10 @@ export function CropPicker({ onSelect, onClose }: CropPickerProps) {
           <div className="grid grid-cols-1 gap-2">
             {crops.map((crop) => (
               <button
-                key={crop._id}
+                key={crop.id}
                 type="button"
                 className="flex items-start justify-between rounded border border-slate-200 px-3 py-2 text-left text-sm hover:border-slate-300 hover:bg-slate-50"
-                onClick={() => handleSelect(crop._id)}
+                onClick={() => handleSelect(crop.id)}
               >
                 <span className="text-slate-800">{crop.commonName}</span>
                 {crop.varietyName && (

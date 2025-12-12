@@ -1,27 +1,29 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery } from 'convex/react';
-import { api } from '../../../../convex/functions/_generated/api';
 import { CropPicker } from '../crops/CropPicker';
+import { repo } from '../../offline/repo';
+import { useRepoQuery } from '../../offline/useRepoQuery';
 
 interface BedGridProps {
   bedId: string;
 }
 
 export function BedGrid({ bedId }: BedGridProps) {
-  const bed = useQuery(api.beds.getBed, { bedId });
-  const placements = useQuery(api.placements.listPlacementsForBed, { bedId });
-  const crops = useQuery(api.crops.listCrops, {});
-
-  const removePlacement = useMutation(api.placements.removePlacement);
-  const upsertPlacement = useMutation(api.placements.upsertPlacement);
+  const { data: bed } = useRepoQuery(() => repo.getBed(bedId), [bedId]);
+  const { data: placements } = useRepoQuery(() => repo.listPlacements(bed?.gardenId ?? ''), [bed?.gardenId]);
+  const { data: crops } = useRepoQuery(() => repo.listCrops(), []);
 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedSquare, setSelectedSquare] = useState<{ row: number; col: number } | null>(
     null
   );
 
+  const bedPlacements = useMemo(
+    () => (placements ?? []).filter((p) => p.bedId === bedId),
+    [placements, bedId]
+  );
+
   const cropNameById = useMemo(() => {
-    return new Map<string, string>((crops ?? []).map((crop) => [crop._id, crop.commonName]));
+    return new Map<string, string>((crops ?? []).map((crop) => [crop.id, crop.commonName]));
   }, [crops]);
 
   const handleSquareClick = async (row: number, col: number, hasPlacement: boolean) => {
@@ -33,7 +35,7 @@ export function BedGrid({ bedId }: BedGridProps) {
       return;
     }
 
-    await removePlacement({ bedId, squareRow: row, squareCol: col });
+    await repo.togglePlacement({ bedId, row, col, cropId: '', gardenId: bed.gardenId, areaId: bed.areaId });
   };
 
   if (bed === undefined || crops === undefined) return <div>Loading...</div>;
@@ -70,9 +72,7 @@ export function BedGrid({ bedId }: BedGridProps) {
         >
           {Array.from({ length: rows }).map((_, row) =>
             Array.from({ length: cols }).map((_, col) => {
-              const placement = placements?.find(
-                (p) => p.squareRow === row && p.squareCol === col
-              );
+              const placement = bedPlacements.find((p) => p.squareRow === row && p.squareCol === col);
               const cropName = placement
                 ? cropNameById.get(placement.cropId) ?? 'Planted'
                 : '';
@@ -96,12 +96,12 @@ export function BedGrid({ bedId }: BedGridProps) {
       {pickerOpen && selectedSquare && bed && (
         <CropPicker
           onSelect={async (cropId) => {
-            await upsertPlacement({
+            await repo.togglePlacement({
               gardenId: bed.gardenId,
-              areaId: bed.areaId ?? undefined,
-              bedId: bed._id,
-              squareRow: selectedSquare.row,
-              squareCol: selectedSquare.col,
+              areaId: bed.areaId,
+              bedId: bed.id,
+              row: selectedSquare.row,
+              col: selectedSquare.col,
               cropId,
             });
             setPickerOpen(false);

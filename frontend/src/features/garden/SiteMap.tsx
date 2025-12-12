@@ -3,7 +3,7 @@ import React from 'react';
 
 export interface SiteMapProps {
   beds: Array<{
-    _id: string;
+    id: string;
     name: string;
     widthFt: number;
     lengthFt: number;
@@ -47,10 +47,10 @@ export function SiteMap({ beds, selectedBedId, onSelectBed }: SiteMapProps) {
           const svgY = (bed.y1 - minY) * scaleY;
           const svgWidth = (bed.x2 - bed.x1) * scaleX;
           const svgHeight = (bed.y2 - bed.y1) * scaleY;
-          const isSelected = bed._id === selectedBedId;
+          const isSelected = bed.id === selectedBedId;
 
           return (
-            <g key={bed._id}>
+            <g key={bed.id}>
               <rect
                 x={svgX}
                 y={svgY}
@@ -59,7 +59,7 @@ export function SiteMap({ beds, selectedBedId, onSelectBed }: SiteMapProps) {
                 fill={isSelected ? '#86efac' : '#dcfce7'}
                 stroke={isSelected ? '#14532d' : '#166534'}
                 strokeWidth={isSelected ? 2.2 : 1.2}
-                onClick={() => onSelectBed(bed._id)}
+                onClick={() => onSelectBed(bed.id)}
                 style={{ cursor: 'pointer', filter: isSelected ? 'drop-shadow(0 0 6px rgba(22,101,52,0.35))' : undefined }}
               />
               <text

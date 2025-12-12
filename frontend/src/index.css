@@ -4,8 +4,30 @@
 
 :root {
   color-scheme: light;
+  --text-scale: 1.15;
+  --surface: #f6f8f4;
+  --ink: #0f172a;
+  --border-strong: #0f172a;
+  --border-soft: #cbd5e1;
+  font-size: calc(16px * var(--text-scale));
+  line-height: 1.6;
 }
 
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--surface);
+  color: var(--ink);
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  min-height: 44px;
+  touch-action: manipulation;
 }
