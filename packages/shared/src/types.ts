@@ -38,6 +38,13 @@ export interface Area {
   kind: AreaKind;
   notes?: string;
   environment?: AreaEnvironment;
+  // layout: global garden position (anchor) for this area/row.
+  layout?: {
+    x: number;
+    y: number;
+    orientationDeg?: number;
+    stacking?: 'horizontal' | 'vertical';
+  };
   createdAt: number;
   updatedAt: number;
 }
@@ -49,6 +56,8 @@ export interface Bed {
   name: string;
   widthFt: number;
   lengthFt: number;
+  // origin: local offset within the area's coordinate system (feet).
+  // If areaId is null/undefined, origin is treated as a global position.
   origin?: { x: number; y: number };
   orientationDeg?: number;
   createdAt: number;
@@ -92,4 +101,18 @@ export interface SquareAddress {
   bedId: ID;
   row: number;
   col: number;
+}
+
+export interface CropTarget {
+  id: ID;
+  gardenId: ID;
+  areaId: ID | null;
+  bedId: ID | null;
+  cropId: ID;
+  targetPlants: number;
+  minPlants?: number;
+  maxPlants?: number;
+  notes?: string;
+  createdAt: number;
+  updatedAt: number;
 }

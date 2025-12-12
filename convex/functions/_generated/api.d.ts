@@ -10,9 +10,11 @@
 
 import type * as areas from "../areas.js";
 import type * as beds from "../beds.js";
+import type * as cropTargets from "../cropTargets.js";
 import type * as crops from "../crops.js";
 import type * as demo from "../demo.js";
 import type * as gardens from "../gardens.js";
+import type * as migrations from "../migrations.js";
 import type * as placements from "../placements.js";
 import type * as planner from "../planner.js";
 
@@ -25,9 +27,11 @@ import type {
 declare const fullApi: ApiFromModules<{
   areas: typeof areas;
   beds: typeof beds;
+  cropTargets: typeof cropTargets;
   crops: typeof crops;
   demo: typeof demo;
   gardens: typeof gardens;
+  migrations: typeof migrations;
   placements: typeof placements;
   planner: typeof planner;
 }>;

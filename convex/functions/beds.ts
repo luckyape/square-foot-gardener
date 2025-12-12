@@ -75,6 +75,37 @@ export const update = mutation({
   },
 });
 
+export const updateBed = mutation({
+  args: {
+    bedId: v.id('beds'),
+    name: v.optional(v.string()),
+    widthFt: v.optional(v.number()),
+    lengthFt: v.optional(v.number()),
+    origin: v.optional(v.object({ x: v.number(), y: v.number() })),
+    orientationDeg: v.optional(v.number()),
+    areaId: v.optional(v.union(v.string(), v.literal(''))),
+  },
+  handler: async (ctx, args) => {
+    const { bedId, ...fields } = args;
+    const bed = await ctx.db.get(bedId);
+    if (!bed) throw new Error('Bed not found');
+
+    const patch: Record<string, unknown> = { updatedAt: Date.now() };
+
+    if (fields.name !== undefined) patch.name = fields.name;
+    if (fields.widthFt !== undefined) patch.widthFt = fields.widthFt;
+    if (fields.lengthFt !== undefined) patch.lengthFt = fields.lengthFt;
+    if (fields.origin !== undefined) patch.origin = fields.origin;
+    if (fields.orientationDeg !== undefined) patch.orientationDeg = fields.orientationDeg;
+    if (fields.areaId !== undefined) {
+      patch.areaId = fields.areaId === '' ? undefined : fields.areaId;
+    }
+
+    await ctx.db.patch(bedId, patch);
+    return await ctx.db.get(bedId);
+  },
+});
+
 export const remove = mutation({
   args: { id: v.id('beds') },
   handler: async (ctx, args) => {

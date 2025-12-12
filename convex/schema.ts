@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
-const locationShape = v.object({
+export const locationShape = v.object({
   lat: v.optional(v.number()),
   lng: v.optional(v.number()),
   timezone: v.optional(v.string()),
@@ -9,13 +9,20 @@ const locationShape = v.object({
   frostProfileId: v.optional(v.string()),
 });
 
-const environmentShape = v.object({
+export const environmentShape = v.object({
   sun: v.union(v.literal('full'), v.literal('part'), v.literal('shade')),
   wind: v.union(v.literal('sheltered'), v.literal('exposed')),
   isFrostPocket: v.optional(v.boolean()),
 });
 
-export default defineSchema({
+export const layoutShape = v.object({
+  x: v.number(),
+  y: v.number(),
+  orientationDeg: v.optional(v.number()),
+  stacking: v.optional(v.union(v.literal('horizontal'), v.literal('vertical'))),
+});
+
+const schema = defineSchema({
   gardens: defineTable({
     name: v.string(),
     ownerId: v.string(),
@@ -36,9 +43,10 @@ export default defineSchema({
     ),
     notes: v.optional(v.string()),
     environment: v.optional(environmentShape),
+    layout: v.optional(layoutShape),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }),
+  }).index('by_garden', ['gardenId']),
   beds: defineTable({
     gardenId: v.string(),
     areaId: v.optional(v.string()),
@@ -82,4 +90,20 @@ export default defineSchema({
   })
     .index('by_bed', ['bedId'])
     .index('by_garden', ['gardenId']),
+  cropTargets: defineTable({
+    gardenId: v.string(),
+    areaId: v.optional(v.string()),
+    bedId: v.optional(v.string()),
+    cropId: v.string(),
+    targetPlants: v.number(),
+    minPlants: v.optional(v.number()),
+    maxPlants: v.optional(v.number()),
+    notes: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_garden', ['gardenId'])
+    .index('by_garden_crop', ['gardenId', 'cropId']),
 });
+
+export default schema;
