@@ -9,6 +9,7 @@ Mono repo for Square Foot Gardener
 ## Getting started
 
 1. Install pnpm (>=8).
-2. Install deps: `pnpm install --filter ./...`
-3. Run frontend dev server: `pnpm dev:frontend`
+2. Install deps: `pnpm install`
+3. Configure frontend env: copy `frontend/.env.example` → `frontend/.env.local` and set `VITE_CONVEX_URL`.
 4. Run Convex dev server: `pnpm dev:convex`
+5. Run frontend dev server: `pnpm dev:frontend`
