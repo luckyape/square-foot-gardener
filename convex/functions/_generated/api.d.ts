@@ -10,6 +10,7 @@
 
 import type * as areas from "../areas.js";
 import type * as beds from "../beds.js";
+import type * as cellLogs from "../cellLogs.js";
 import type * as cropTargets from "../cropTargets.js";
 import type * as crops from "../crops.js";
 import type * as demo from "../demo.js";
@@ -27,6 +28,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   areas: typeof areas;
   beds: typeof beds;
+  cellLogs: typeof cellLogs;
   cropTargets: typeof cropTargets;
   crops: typeof crops;
   demo: typeof demo;

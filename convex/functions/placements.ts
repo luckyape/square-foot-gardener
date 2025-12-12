@@ -52,8 +52,26 @@ export const upsertPlacement = mutation({
     const now = Date.now();
 
     if (existing) {
-      await ctx.db.patch(existing._id, { cropId: args.cropId, status: args.status ?? 'planned', updatedAt: now });
-      return { ...existing, cropId: args.cropId, status: args.status ?? 'planned', updatedAt: now };
+      const newStatus = args.status ?? 'planned';
+      const statusChanged = existing.status !== newStatus;
+
+      await ctx.db.patch(existing._id, { cropId: args.cropId, status: newStatus, updatedAt: now });
+
+      if (statusChanged) {
+        await ctx.db.insert('cellLogs', {
+          gardenId: args.gardenId,
+          bedId: args.bedId,
+          squareRow: args.squareRow,
+          squareCol: args.squareCol,
+          placementId: existing._id,
+          type: 'status_change',
+          previousStatus: existing.status,
+          newStatus: newStatus,
+          createdAt: now,
+        });
+      }
+
+      return { ...existing, cropId: args.cropId, status: newStatus, updatedAt: now };
     }
 
     const placement = {
@@ -69,6 +87,18 @@ export const upsertPlacement = mutation({
     };
 
     const id = await ctx.db.insert('placements', placement);
+
+    await ctx.db.insert('cellLogs', {
+      gardenId: args.gardenId,
+      bedId: args.bedId,
+      squareRow: args.squareRow,
+      squareCol: args.squareCol,
+      placementId: id,
+      type: 'status_change',
+      newStatus: placement.status,
+      createdAt: now,
+    });
+
     return { _id: id, ...placement };
   },
 });
@@ -110,12 +140,15 @@ export const applyPlacements = mutation({
       const current = existingByCoord.get(key);
 
       if (current) {
+        const newStatus = placement.status ?? current.status ?? 'planned';
+        const statusChanged = current.status !== newStatus;
+
         const updated: PlacementDoc = {
           ...current,
           cropId: placement.cropId,
           gardenId: args.gardenId,
           areaId: args.areaId ?? current.areaId,
-          status: placement.status ?? current.status ?? 'planned',
+          status: newStatus,
           updatedAt: now,
         } as const;
 
@@ -126,6 +159,20 @@ export const applyPlacements = mutation({
           status: updated.status,
           updatedAt: updated.updatedAt,
         });
+
+        if (statusChanged) {
+          await ctx.db.insert('cellLogs', {
+            gardenId: args.gardenId,
+            bedId: args.bedId,
+            squareRow: placement.squareRow,
+            squareCol: placement.squareCol,
+            placementId: current._id,
+            type: 'status_change',
+            previousStatus: current.status,
+            newStatus: newStatus,
+            createdAt: now,
+          });
+        }
 
         existingByCoord.set(key, updated);
         results.push(updated);
@@ -145,6 +192,18 @@ export const applyPlacements = mutation({
       } as const;
 
       const _id = await ctx.db.insert('placements', toInsert);
+
+      await ctx.db.insert('cellLogs', {
+        gardenId: args.gardenId,
+        bedId: args.bedId,
+        squareRow: placement.squareRow,
+        squareCol: placement.squareCol,
+        placementId: _id,
+        type: 'status_change',
+        newStatus: toInsert.status,
+        createdAt: now,
+      });
+
       const inserted: PlacementDoc = { _id, _creationTime: now, ...toInsert };
       existingByCoord.set(key, inserted);
       results.push(inserted);

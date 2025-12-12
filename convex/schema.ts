@@ -112,6 +112,28 @@ const schema = defineSchema({
   })
     .index('by_garden', ['gardenId'])
     .index('by_garden_crop', ['gardenId', 'cropId']),
+  cellLogs: defineTable({
+    gardenId: v.string(),
+    bedId: v.string(),
+    squareRow: v.number(),
+    squareCol: v.number(),
+    placementId: v.optional(v.string()),
+    createdAt: v.number(),
+    type: v.union(
+      v.literal('status_change'),
+      v.literal('note'),
+      v.literal('assistant_note'),
+      v.literal('user_date')
+    ),
+    content: v.optional(v.string()),
+    targetDate: v.optional(v.string()),
+    previousStatus: v.optional(v.string()),
+    newStatus: v.optional(v.string()),
+    group: v.optional(v.string()),
+    tags: v.optional(v.array(v.string())),
+  })
+    .index('by_bed_square', ['bedId', 'squareRow', 'squareCol'])
+    .index('by_garden', ['gardenId']),
 });
 
 export default schema;

@@ -119,3 +119,22 @@ export interface CropTarget {
   createdAt: number;
   updatedAt: number;
 }
+
+export type CellLogType = 'status_change' | 'note' | 'assistant_note' | 'user_date';
+
+export interface CellLog {
+  id: ID;
+  gardenId: ID;
+  bedId: ID;
+  squareRow: number;
+  squareCol: number;
+  placementId?: ID;
+  createdAt: number;
+  type: CellLogType;
+  content?: string;
+  targetDate?: string;
+  previousStatus?: string;
+  newStatus?: string;
+  group?: string;
+  tags?: string[];
+}
