@@ -1,5 +1,5 @@
 import Dexie, { liveQuery, type Table, type TransactionMode } from 'dexie';
-import type { AreaRecord, BedRecord, CropRecord, CropTargetRecord, GardenRecord, OutboxItem, PlacementRecord, TableName, TableRecord } from './schema';
+import type { AreaRecord, BedRecord, CellLogRecord, CropRecord, CropTargetRecord, GardenRecord, OutboxItem, PlacementRecord, TableName, TableRecord } from './schema';
 
 class OfflineDb extends Dexie {
   gardens!: Table<GardenRecord, string>;
@@ -8,17 +8,19 @@ class OfflineDb extends Dexie {
   crops!: Table<CropRecord, string>;
   placements!: Table<PlacementRecord, string>;
   cropTargets!: Table<CropTargetRecord, string>;
+  cellLogs!: Table<CellLogRecord, string>;
   outbox!: Table<OutboxItem, string>;
 
   constructor() {
     super('sfg-offline');
-    this.version(1).stores({
+    this.version(2).stores({
       gardens: 'id, updatedAt, ownerId',
       areas: 'id, gardenId, updatedAt',
       beds: 'id, gardenId, areaId, updatedAt',
       crops: 'id, slug, updatedAt',
       placements: 'id, bedId, gardenId, areaId, updatedAt, [bedId+squareRow+squareCol]',
       cropTargets: 'id, gardenId, areaId, bedId, cropId, updatedAt',
+      cellLogs: 'id, gardenId, bedId, [bedId+squareRow+squareCol], type, createdAt',
       outbox: 'id, status, entityType, opType, createdAt, retryCount',
     });
   }

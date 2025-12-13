@@ -3,6 +3,7 @@ import { db, storage } from './storage';
 import type {
   AreaRecord,
   BedRecord,
+  CellLogRecord,
   CropRecord,
   CropTargetRecord,
   GardenRecord,
@@ -474,5 +475,21 @@ export const repo = {
 
   async replaceWithRemote(gardenId: string) {
     return cachePulledData(gardenId);
+  },
+
+  async logCellEvent(event: Omit<CellLogRecord, 'id' | 'createdAt'>) {
+    const record: CellLogRecord = {
+      ...event,
+      id: makeLocalId('log'),
+      createdAt: now(),
+    };
+    await storage.upsert('cellLogs', record);
+    await enqueueOutbox('cellLogs', 'logEvent', record);
+    return record;
+  },
+
+  async listCellLogs(bedId: string, row: number, col: number) {
+    const logs = await storage.query('cellLogs', (l) => l.bedId === bedId && l.squareRow === row && l.squareCol === col);
+    return logs.sort((a, b) => b.createdAt - a.createdAt);
   },
 };

@@ -74,7 +74,24 @@ export type CropTargetRecord = {
   updatedAt: number;
 };
 
-export type EntityType = 'gardens' | 'areas' | 'beds' | 'crops' | 'placements' | 'cropTargets';
+export type CellLogRecord = {
+  id: string;
+  gardenId: string;
+  bedId: string;
+  squareRow: number;
+  squareCol: number;
+  placementId?: string;
+  type: 'status_change' | 'note' | 'assistant_note' | 'user_date';
+  content?: string;
+  targetDate?: string;
+  previousStatus?: string;
+  newStatus?: string;
+  group?: string;
+  tags?: string[];
+  createdAt: number;
+};
+
+export type EntityType = 'gardens' | 'areas' | 'beds' | 'crops' | 'placements' | 'cropTargets' | 'cellLogs';
 export type OutboxStatus = 'pending' | 'sent' | 'failed';
 export type OutboxOp =
   | 'upsert'
@@ -83,7 +100,8 @@ export type OutboxOp =
   | 'removePlacement'
   | 'assignBed'
   | 'upsertTarget'
-  | 'updateLayout';
+  | 'updateLayout'
+  | 'logEvent';
 
 export type OutboxItem = {
   id: string;
@@ -97,7 +115,7 @@ export type OutboxItem = {
   updatedAt?: number;
 };
 
-export type TableName = 'gardens' | 'areas' | 'beds' | 'crops' | 'placements' | 'cropTargets' | 'outbox';
+export type TableName = 'gardens' | 'areas' | 'beds' | 'crops' | 'placements' | 'cropTargets' | 'cellLogs' | 'outbox';
 
 export type TableRecordMap = {
   gardens: GardenRecord;
@@ -106,6 +124,7 @@ export type TableRecordMap = {
   crops: CropRecord;
   placements: PlacementRecord;
   cropTargets: CropTargetRecord;
+  cellLogs: CellLogRecord;
   outbox: OutboxItem;
 };
 
